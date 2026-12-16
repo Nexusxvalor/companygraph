@@ -1,0 +1,56 @@
+'use client';
+import {useEffect,useMemo,useState} from 'react';
+import {supabaseBrowser} from '@/lib/supabase';
+import {ReactFlow,Background,Controls,MiniMap,Node,Edge, useNodesState,useEdgesState,Position,Handle} from '@xyflow/react';
+import {Globe,Network,LogOut,Search,ExternalLink,FileText,Activity,Loader2,Plus,RefreshCw} from 'lucide-react';
+
+type GraphData={company:{name:string,url:string}|null;nodes:any[];edges:any[];pages:any[];status:string;error?:string|null};
+const empty:GraphData={company:null,nodes:[],edges:[],pages:[],status:'idle'};
+function GraphNode({data}:any){return <div className={`node-card ${data.kind}`}><Handle type="target" position={Position.Top}/><div className="node-type">{data.kind}</div><div className="node-title">{data.label}</div>{data.sub&&<div className="small muted" style={{marginTop:6}}>{data.sub}</div>}<Handle type="source" position={Position.Bottom}/></div>}
+const nodeTypes={company:GraphNode,activity:GraphNode,page:GraphNode};
+export default function Workspace(){
+ const supabase=useMemo(()=>supabaseBrowser(),[]);
+ const [session,setSession]=useState<any>(null),[email,setEmail]=useState(''),[password,setPassword]=useState('');
+ const [url,setUrl]=useState(''),[maxPages,setMaxPages]=useState(30),[depth,setDepth]=useState(2);
+ const [graph,setGraph]=useState<GraphData>(empty),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const [selected,setSelected]=useState<any>(null),[projects,setProjects]=useState<any[]>([]);
+ const [nodes,setNodes,onNodesChange]=useNodesState<Node>([]),[edges,setEdges,onEdgesChange]=useEdgesState<Edge>([]);
+ useEffect(()=>{supabase.auth.getSession().then(({data})=>setSession(data.session));const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s));return()=>subscription.unsubscribe()},[supabase]);
+ useEffect(()=>{if(session)loadProjects()},[session]);
+ async function loadProjects(){const {data}=await supabase.from('projects').select('id,name,website,created_at').order('created_at',{ascending:false});setProjects(data||[])}
+ async function signIn(e:any){e.preventDefault();setMessage('');const {error}=await supabase.auth.signInWithPassword({email,password});if(error)setMessage(error.message)}
+ async function signUp(){setMessage('');const {error}=await supabase.auth.signUp({email,password});setMessage(error?error.message:'Check your email to confirm your account, then sign in.')}
+ async function signOut(){await supabase.auth.signOut();setGraph(empty);setProjects([])}
+ function layout(data:GraphData){
+   const company=data.nodes.find(n=>n.type==='company');const acts=data.nodes.filter(n=>n.type==='activity');const pages=data.nodes.filter(n=>n.type==='page');
+   const ns:any[]=[];if(company)ns.push({id:company.id,type:'company',position:{x:360,y:35},data:{label:company.label,kind:'company',sub:'Company website'}});
+   acts.forEach((a,i)=>ns.push({id:a.id,type:'activity',position:{x:80+(i%3)*250,y:230+Math.floor(i/3)*210},data:{label:a.label,kind:'activity',sub:(a.terms||[]).slice(0,3).join(' · ')}}));
+   pages.forEach((p,i)=>ns.push({id:p.id,type:'page',position:{x:40+(i%4)*220,y:560+Math.floor(i/4)*160},data:{label:p.label,kind:'page',sub:p.url}}));
+   const es=data.edges.map((e,i)=>({id:'e'+i,source:e.source,target:e.target,label:e.label,animated:false,style:{stroke:'#4a7188'},labelStyle:{fill:'#92a8bc',fontSize:10}}));
+   setNodes(ns);setEdges(es);
+ }
+ async function crawl(){
+   setBusy(true);setMessage('');setSelected(null);
+   try{
+     const {data:{session:s}}=await supabase.auth.getSession();if(!s)throw new Error('Please sign in again.');
+     const api=(process.env.NEXT_PUBLIC_CRAWLER_API_URL||'http://localhost:8000').replace(/\/$/,'');
+     const res=await fetch(api+'/api/crawl',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+s.access_token},body:JSON.stringify({url,max_pages:maxPages,max_depth:depth})});
+     const d=await res.json();if(!res.ok)throw new Error(d.detail||'Crawl failed');
+     setGraph(d);layout(d);
+     const name=d.company?.name||url;
+     const {error}=await supabase.from('projects').insert({name,website:url,graph_data:d});
+     if(error)throw new Error('Crawl finished, but saving failed: '+error.message);
+     await loadProjects();setMessage('Crawl complete. Research saved to your private workspace.');
+   }catch(e:any){setMessage(e.message||'Something went wrong.')}finally{setBusy(false)}
+ }
+ async function openProject(id:string){const {data,error}=await supabase.from('projects').select('*').eq('id',id).single();if(error){setMessage(error.message);return}setGraph(data.graph_data);layout(data.graph_data);setUrl(data.website);setSelected(null);setMessage('Loaded saved research.')}
+ if(!session)return <main className="shell"><header className="topbar"><div className="brand">Company<span>Graph</span></div><span className="muted small">PRIVATE RESEARCH WORKSPACE</span></header><form className="panel auth" onSubmit={signIn}><div className="brand">Company<span>Graph</span></div><h1>Sign in to your workspace</h1><p className="muted">Your company research is private to your account.</p><label className="label">Email</label><input className="input" type="email" value={email} onChange={e=>setEmail(e.target.value)} required/><div style={{height:14}}/><label className="label">Password</label><input className="input" type="password" value={password} onChange={e=>setPassword(e.target.value)} required minLength={6}/><div style={{height:18}}/><button className="btn" style={{width:'100%'}}>Sign in</button><button type="button" onClick={signUp} className="btn" style={{width:'100%',marginTop:10,background:'#26384c',color:'#eaf2ff'}}>Create private account</button>{message&&<p className="muted small">{message}</p>}</form></main>;
+ return <main className="shell"><header className="topbar"><div className="brand">Company<span>Graph</span></div><div style={{display:'flex',gap:16,alignItems:'center'}}><span className="muted small">{session.user.email}</span><button onClick={signOut} className="btn" style={{padding:9,background:'#1b2a3d',color:'#dbe7f7'}}><LogOut size={15}/></button></div></header>
+ <div className="wrap"><div style={{display:'flex',justifyContent:'space-between',alignItems:'end',gap:16,flexWrap:'wrap'}}><div><div className="pill">COMPANY INTELLIGENCE · WORKSPACE</div><h1 style={{font:'700 32px Space Grotesk',margin:'12px 0 5px'}}>Research graph</h1><div className="muted">Crawl a company website and trace every activity back to its source.</div></div><div className="muted small">Private · Saved to your account</div></div>
+ <section className="panel" style={{padding:20,marginTop:24}}><div style={{display:'flex',alignItems:'center',gap:9,marginBottom:15}}><Globe size={18}/><b>Start a company crawl</b></div><label className="label">Company website URL</label><div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',gap:10}}><input className="input" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://www.example-company.in"/><button className="btn" onClick={crawl} disabled={busy||!url.trim()}>{busy?<><Loader2 size={16}/> Crawling…</>:<><Search size={16}/> Crawl website</>}</button></div><div style={{display:'flex',gap:18,marginTop:14,flexWrap:'wrap'}}><label className="small muted">Max pages <select value={maxPages} onChange={e=>setMaxPages(+e.target.value)} style={{marginLeft:8,background:'#0a1220',color:'#eaf2ff',padding:7,borderRadius:7,border:'1px solid #2b3b50'}}>{[10,20,30,40,60,100].map(x=><option key={x}>{x}</option>)}</select></label><label className="small muted">Crawl depth <select value={depth} onChange={e=>setDepth(+e.target.value)} style={{marginLeft:8,background:'#0a1220',color:'#eaf2ff',padding:7,borderRadius:7,border:'1px solid #2b3b50'}}>{[1,2,3,4].map(x=><option key={x}>{x}</option>)}</select></label></div>{message&&<p className={message.toLowerCase().includes('failed')||message.toLowerCase().includes('error')?'error':'muted small'}>{message}</p>}</section>
+ <div className="gridstats" style={{marginTop:18}}><div className="stat"><span className="muted small">PAGES DISCOVERED</span><strong>{graph.pages.filter(p=>p.status==='ok').length}</strong></div><div className="stat"><span className="muted small">GRAPH NODES</span><strong>{graph.nodes.length}</strong></div><div className="stat"><span className="muted small">ACTIVITY LEADS</span><strong>{graph.nodes.filter(n=>n.type==='activity').length}</strong></div></div>
+ <div className="layout"><section className="panel graph"><div style={{position:'absolute',zIndex:5,top:14,left:16,fontWeight:700,fontSize:13,display:'flex',gap:8,alignItems:'center'}}><Network size={16}/> COMPANY RELATIONSHIP GRAPH</div>{nodes.length?<ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onNodeClick={(_,n)=>{const raw=graph.nodes.find(x=>x.id===n.id);setSelected(raw||n.data)}} nodeTypes={nodeTypes} fitView><Background color="#29394d" gap={22}/><Controls/><MiniMap nodeColor={n=>n.type==='company'?'#42c5cf':n.type==='activity'?'#b58cff':'#f2b66d'} style={{background:'#0c1523'}}/></ReactFlow>:<div style={{height:'100%',display:'grid',placeItems:'center',textAlign:'center',padding:30}}><div><Network size={42} color="#526780"/><h3>No graph yet</h3><p className="muted small">Enter a company website above to discover pages, business activities and source connections.</p></div></div>}</section>
+ <aside className="panel side"><b>Evidence inspector</b><p className="muted small">Select a graph node to inspect its details and source.</p>{selected?<><div className="pill">{selected.type||'DETAIL'}</div><h3 style={{fontSize:17,overflowWrap:'anywhere'}}>{selected.label||selected.title}</h3>{selected.terms&&<><div className="label">MATCHED TERMS</div><p className="small">{selected.terms.join(', ')}</p></>}{selected.url&&<a href={selected.url} target="_blank" rel="noreferrer" style={{color:'#66d5df',fontSize:13}}>Open original source <ExternalLink size={13}/></a>}{selected.summary&&<p className="small" style={{lineHeight:1.6}}>{selected.summary}</p>}{selected.sources&&<p className="muted small">Evidence pages: {selected.sources.length}</p>}</>:<div className="muted small" style={{marginTop:28}}>No node selected. Click a company, activity or source node to inspect it.</div>}</aside></div>
+ <section className="panel" style={{padding:20,marginTop:18}}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}><b>Saved research</b><button onClick={loadProjects} className="btn" style={{background:'#1b2a3d',color:'#dbe7f7',padding:8}}><RefreshCw size={14}/></button></div>{projects.length?projects.map(p=><div key={p.id} onClick={()=>openProject(p.id)} style={{display:'flex',justifyContent:'space-between',padding:'13px 2px',borderBottom:'1px solid #26364b',cursor:'pointer'}}><span>{p.name}</span><span className="muted small">{new Date(p.created_at).toLocaleDateString()}</span></div>):<p className="muted small">Your saved company research will appear here.</p>}</section>
+ <p className="muted small" style={{marginTop:18}}>Activity matches are research leads, not verified functional conclusions. Always inspect the linked source evidence.</p></div></main>
+}

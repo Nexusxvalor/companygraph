@@ -1,0 +1,19 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+@import "@xyflow/react/dist/style.css";
+*{box-sizing:border-box}body{margin:0;background:#080d16;color:#e8eef8;font-family:'DM Sans',sans-serif}
+button,input{font:inherit}.shell{min-height:100vh;background:radial-gradient(ellipse at 50% -20%,#17253b 0%,#080d16 55%)}
+.topbar{height:72px;border-bottom:1px solid #1e293b;display:flex;align-items:center;justify-content:space-between;padding:0 34px;background:#0b1220cc;backdrop-filter:blur(12px)}
+.brand{font:700 21px 'Space Grotesk';letter-spacing:-.7px}.brand span{color:#58d5dc}
+.wrap{max-width:1500px;margin:auto;padding:32px}.muted{color:#8292a9}.small{font-size:12px}.panel{background:#101a2a;border:1px solid #26364b;border-radius:16px}
+.btn{border:0;border-radius:10px;padding:11px 16px;background:#42c5cf;color:#06121b;font-weight:700;cursor:pointer}.btn:disabled{opacity:.45;cursor:not-allowed}
+.input{width:100%;background:#0a1220;border:1px solid #2b3b50;color:#eaf2ff;padding:13px 14px;border-radius:10px;outline:none}.input:focus{border-color:#42c5cf}
+.label{display:block;font-size:12px;color:#9aabc1;margin:0 0 8px}.gridstats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.stat{padding:16px;background:#0c1523;border:1px solid #26364b;border-radius:12px}.stat strong{display:block;font:600 25px 'Space Grotesk';margin-top:6px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;margin-top:20px}.graph{height:620px;overflow:hidden;position:relative}.side{padding:20px;min-height:300px}
+.pill{display:inline-flex;padding:5px 9px;border-radius:99px;background:#16303b;color:#76e2e5;font-size:11px}
+.node-card{background:#111e30;border:1px solid #38506a;border-radius:12px;padding:12px;color:#e8eef8;min-width:150px;box-shadow:0 12px 30px #0006}
+.node-card.company{border-color:#4bd1d5;box-shadow:0 0 24px #36c9d522}.node-card.activity{border-color:#b58cff}.node-card.page{border-color:#f2b66d}
+.node-title{font-weight:700;font-size:12px;max-width:190px;overflow-wrap:anywhere}.node-type{font-size:10px;color:#93a6bf;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+.error{color:#ff9d9d;background:#391c27;padding:10px;border-radius:9px;font-size:13px}
+.auth{max-width:430px;margin:10vh auto;padding:30px}.auth h1{font:700 28px 'Space Grotesk'}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.graph{height:520px}.wrap{padding:18px}.topbar{padding:0 18px}}
